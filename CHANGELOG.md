@@ -1,5 +1,11 @@
 # Release History
 
+### 2.4.2 (2026-12-04)
+
+#### Bug Fixes
+
+* LazyValue no longer raises ThreadError for concurrent fibers under a fiber scheduler ([#120](https://github.com/googleapis/ruby-cloud-env/issues/120)) 
+
 ### 2.4.1 (2026-10-07)
 
 #### Documentation
