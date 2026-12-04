@@ -1,5 +1,11 @@
 # Release History
 
+### 2.4.3 (2026-12-04)
+
+#### Bug Fixes
+
+* Fixed crashes and incorrect behavior in the set-bang method ([#98](https://github.com/googleapis/ruby-cloud-env/issues/98)) 
+
 ### 2.4.2 (2026-12-04)
 
 #### Bug Fixes
