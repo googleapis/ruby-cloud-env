@@ -524,7 +524,8 @@ module Google
         #     expired or because the server seems to be down
         #
         def ensure_existence timeout: nil
-          timeout ||= @startup_time + warmup_time - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          warmup = warmup_time
+          timeout ||= warmup ? @startup_time + warmup - Process.clock_gettime(Process::CLOCK_MONOTONIC) : 0
           timeout = 1.0 if timeout < 1.0
           check_existence retry_count: nil, retry_timeout: timeout
           raise MetadataServerNotResponding unless @existence == :confirmed
@@ -784,7 +785,8 @@ module Google
               @existence = :confirmed
             elsif @existence != :confirmed
               current_time ||= Process.clock_gettime Process::CLOCK_MONOTONIC
-              @existence = :no if current_time > @startup_time + warmup_time
+              warmup = warmup_time
+              @existence = :no if warmup.nil? || current_time > @startup_time + warmup
             end
           end
         end
