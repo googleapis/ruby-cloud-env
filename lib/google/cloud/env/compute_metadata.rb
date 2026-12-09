@@ -769,7 +769,9 @@ module Google
           lifetime = determine_data_lifetime path, response.body.strip
           LazyValue.expiring_value lifetime, response
         rescue *TRANSIENT_EXCEPTIONS
-          post_update_existence false
+          # A timeout or dropped connection says nothing about whether the
+          # Metadata Server exists, so leave existence alone and let a later
+          # lookup try again, rather than latching :no for the process.
           raise MetadataServerNotResponding
         end
 

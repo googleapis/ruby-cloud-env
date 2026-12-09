@@ -184,6 +184,35 @@ describe Google::Cloud::Env::ComputeMetadata do
         assert_equal :unconfirmed, compute_metadata.existence_immediate
       end
 
+      it "stays unconfirmed on a timeout after warmup, so a later lookup recovers" do
+        compute_metadata.warmup_time = 0
+        failures_left = 1
+        compute_metadata.connection.adapter :test do |stub|
+          stub.get "/computeMetadata/v1/project/project-id" do |_env|
+            failures_left -= 1
+            raise Faraday::TimeoutError unless failures_left.negative?
+            [200, flavor_header, project_id]
+          end
+        end
+        assert_raises Google::Cloud::Env::MetadataServerNotResponding do
+          compute_metadata.lookup_response "project/project-id", retry_count: 0
+        end
+        assert_equal :unconfirmed, compute_metadata.existence_immediate
+        response = compute_metadata.lookup_response "project/project-id"
+        assert_equal project_id, response.body
+        assert_equal :confirmed, compute_metadata.existence_immediate
+      end
+
+      it "still sets existence to no after warmup when a non-metadata server answers" do
+        compute_metadata.warmup_time = 0
+        compute_metadata.connection.adapter :test do |stub|
+          stub.get "" do |_env|
+            [200, {}, "not metadata"]
+          end
+        end
+        assert_equal :no, compute_metadata.check_existence
+      end
+
       it "does not regress from confirmed to unconfirmed" do
         compute_metadata.connection.adapter :test do |stub|
           stub.get "/computeMetadata/v1/project/project-id" do |_env|
@@ -319,6 +348,20 @@ describe Google::Cloud::Env::ComputeMetadata do
         end
       end
       assert_equal :unconfirmed, compute_metadata.check_existence
+      assert_equal :confirmed, compute_metadata.check_existence
+    end
+
+    it "stays unconfirmed after warmup when the server can't be reached, then recovers" do
+      compute_metadata.warmup_time = 0
+      up = false
+      compute_metadata.connection.adapter :test do |stub|
+        stub.get "" do |_env|
+          raise Faraday::ConnectionFailed unless up
+          [200, flavor_header, "computeMetadata/\n"]
+        end
+      end
+      assert_equal :unconfirmed, compute_metadata.check_existence
+      up = true
       assert_equal :confirmed, compute_metadata.check_existence
     end
 
