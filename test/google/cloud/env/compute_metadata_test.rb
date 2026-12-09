@@ -387,5 +387,40 @@ describe Google::Cloud::Env::ComputeMetadata do
       end
       assert_equal "non-transient error", err.message
     end
+
+    it "returns :confirmed when warmup_time is nil" do
+      compute_metadata.warmup_time = nil
+      compute_metadata.connection.adapter :test do |stub|
+        stub.get "" do |_env|
+          [200, flavor_header, "computeMetadata/\n"]
+        end
+      end
+      assert_equal :confirmed, compute_metadata.ensure_existence
+    end
+
+    it "raises MetadataServerNotResponding when warmup_time is nil and the server is down" do
+      compute_metadata.warmup_time = nil
+      compute_metadata.connection.adapter :test do |stub|
+        stub.get "" do |_env|
+          raise Faraday::ConnectionFailed
+        end
+      end
+      assert_raises Google::Cloud::Env::MetadataServerNotResponding do
+        compute_metadata.ensure_existence
+      end
+      assert_equal :no, compute_metadata.existence_immediate
+    end
+  end
+
+  describe "warmup_time" do
+    it "settles to :no on the first failure when nil" do
+      compute_metadata.warmup_time = nil
+      compute_metadata.connection.adapter :test do |stub|
+        stub.get "" do |_env|
+          raise Faraday::ConnectionFailed
+        end
+      end
+      assert_equal :no, compute_metadata.check_existence(retry_count: 0)
+    end
   end
 end
