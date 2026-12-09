@@ -351,6 +351,20 @@ describe Google::Cloud::Env::ComputeMetadata do
       assert_equal :confirmed, compute_metadata.check_existence
     end
 
+    it "stays unconfirmed after warmup when the server can't be reached, then recovers" do
+      compute_metadata.warmup_time = 0
+      up = false
+      compute_metadata.connection.adapter :test do |stub|
+        stub.get "" do |_env|
+          raise Faraday::ConnectionFailed unless up
+          [200, flavor_header, "computeMetadata/\n"]
+        end
+      end
+      assert_equal :unconfirmed, compute_metadata.check_existence
+      up = true
+      assert_equal :confirmed, compute_metadata.check_existence
+    end
+
     it "gets set to confirmed if smbios says we're on GCE and ping succeeds" do
       compute_metadata.connection.adapter :test do |stub|
         stub.get "" do |_env|
